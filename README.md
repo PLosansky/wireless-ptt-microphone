@@ -117,3 +117,6 @@ Die eigenen Projektquellen stehen unter der [MIT-Lizenz](LICENSE). Nutzung,
 Änderung und Weitergabe sind auch kommerziell erlaubt, unter Beibehaltung der
 Lizenz- und Copyright-Hinweise. Abhängigkeiten behalten ihre eigenen
 Lizenzbedingungen: [THIRD_PARTY.md](THIRD_PARTY.md).
+
+![Screenshot](3D-File/Screenshot%202026-12-13%20220803.png)
+![realpicture](3D-File/realpicture.png)
