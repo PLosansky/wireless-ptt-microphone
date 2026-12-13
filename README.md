@@ -108,6 +108,7 @@ Informationen prüfen. USB-Anschluss und Logging können das Fehlerbild verände
 | `tools/` | Windows-Konfigurator, HID-Werkzeug und Diagnose-Logger |
 | `cmake/` | ESP-IDF-Komponentendefinition für den festgelegten TinyUSB-Stand |
 | `docs/` | Aufbau, Buildanleitung, Protokoll und bekannte Einschränkungen |
+| `3D-File/` | Solid Craft File zum Ausdrucken des Gehäuses | 
 
 ## Mitarbeit und Lizenz
 
