@@ -26,15 +26,17 @@ def validate(config):
     return bytes([1, int(enabled), modifier] + keys + [0] * (6-len(keys)) + [0]*23)
 
 
-def read_config(device):
-    raw = bytes(device.get_feature_report(4, 33))
-    if len(raw) != 33 or raw[0] != 4 or raw[1] != 1:
+def read_config(device, button=1):
+    report = 5 if button == 2 else 4
+    raw = bytes(device.get_feature_report(report, 33))
+    if len(raw) != 33 or raw[0] != report or raw[1] != 1:
         raise RuntimeError('Konfiguration nicht unterstützt. S3-Firmware aktualisieren.')
     p = raw[1:]
     config = dict(enabled=bool(p[1]), modifier=p[2], keys=[k for k in p[3:9] if k])
     validate(config)
     config['result'] = p[9]
     config['label'] = describe(config)
+    if button == 2: config['sender_buttons'] = p[10]
     return config
 
 
@@ -101,9 +103,11 @@ def run(command, data=None):
     device=open_device()
     try:
         if command=='save':
+            button=data.get('button', 1)
+            if type(button) is not int or button not in (1, 2): raise ValueError('Ungültige PTT-Taste.')
             packet=validate(data)
-            device.send_feature_report(bytes([4])+packet)
-            actual=read_config(device)
+            device.send_feature_report(bytes([5 if button == 2 else 4])+packet)
+            actual=read_config(device, button)
             errors={1:'Ungültige Konfiguration.',2:'PTT ist aktiv. Bitte zuerst loslassen.',3:'Speichern im Flash fehlgeschlagen.'}
             if actual['result']: raise RuntimeError(errors.get(actual['result'],'Unbekannter Gerätefehler.'))
             if validate(actual)!=packet: raise RuntimeError('Rücklesen stimmt nicht mit der Auswahl überein.')
@@ -112,7 +116,10 @@ def run(command, data=None):
             config=read_config(device)
             raw=bytes(device.get_feature_report(2,33))
             if len(raw)!=33 or raw[0]!=2: raise RuntimeError('Ungültiger Gerätestatus.')
-            return dict(config=config, paired=bool(raw[2]), pairing=bool(raw[3]),ptt=bool(raw[4]))
+            try: second=read_config(device, 2)
+            except (OSError, RuntimeError): second=None
+            return dict(config=config, config2=second, dual_config=second is not None,
+                        paired=bool(raw[2]), pairing=bool(raw[3]),ptt=bool(raw[4]))
         raise ValueError('Unbekannter Befehl.')
     finally: device.close()
 

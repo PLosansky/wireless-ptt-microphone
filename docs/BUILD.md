@@ -26,6 +26,48 @@ werden nicht überschrieben.
 
 ## Empfänger
 
+### Alle Varianten mit getrennten Build-Verzeichnissen
+
+Nach `python tools/prepare_dependencies.py` in einer aktivierten IDF-5.4.1-Shell:
+
+```powershell
+python tools/build-firmware.py all
+```
+
+Alternativ jeweils `sender-esp32c3`, `sender-esp32s3` oder `receiver-esp32s3`
+als Argument. Getrennte sdkconfig-/Build-Verzeichnisse verhindern, dass ein
+Targetwechsel das andere überschreibt. `FP_BUILD_ROOT` kann unter Windows auf
+einen kurzen absoluten Pfad gesetzt werden, falls die Pfadlängengrenze greift.
+Die Senderdefaults enthalten keinen festen Targetnamen; direkter Senderbuild
+weiterhin mit `idf.py set-target esp32c3` bzw. `idf.py set-target esp32s3`.
+
+Die Pakete entstehen unter `dist/<target>/`: Anwendungsbinary, Bootloader,
+Partitionstabelle, `flash_args`, `flasher_args.json`, SHA256-Prüfsummen sowie
+`factory.bin`. Das sind saubere Build-Ausgaben ohne kopierte Geräte-NVS.
+Die Partitionierung bleibt die bisherige 4-MB-Single-App-Large-Partitionierung.
+
+### Update mit Erhalt der Einstellungen
+
+Im passenden `dist/<target>`-Ordner, mit dem tatsächlich erkannten Port:
+
+```powershell
+python -m esptool --port COM4 '@flash_args'
+```
+
+Die einzelnen Komponenten lassen die NVS-Lücke unverändert. **Kein
+`erase_flash` verwenden. `factory.bin` nur auf leeren Boards einsetzen:** Das
+zusammengeführte Image füllt auch die Lücken mit 0xFF und löscht beim Schreiben
+bestehende Kopplungen und HID-Einstellungen. Firmwaretyp vor jedem Flash prüfen.
+
+Der USB-Audio/HID-Empfänger hat normalerweise keinen COM-Port. BOOT+RESET
+bringt ihn in den ROM-Download-Modus; danach den neu erkannten Port verwenden.
+Der bisherige HID-Diagnosebefehl 5 kann ebenfalls den Download-Modus aktivieren,
+ist aber experimentell. Bei USB-Hängern physisch BOOT+RESET verwenden.
+Falls ein native-USB-Board nach dem Flash im ROM bleibt, RESET ohne BOOT drücken
+oder mit esptool `--after watchdog_reset chip_id` neu starten.
+
+### Bisheriger direkter Empfängerbuild
+
 In einer aktivierten ESP-IDF-Shell, im Repository-Stamm:
 
 ```powershell

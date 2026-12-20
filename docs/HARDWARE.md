@@ -1,8 +1,41 @@
 # Hardware und Verdrahtung
 
+## Neuer Sender: generischer ESP32-S3 / Super Mini
+
+Gemeinsame Firmware für ESP32-S3-Boards mit mindestens 4 MB Flash; PSRAM wird
+nicht benötigt. Bestellreferenz des neuen Boards: Amazon B0FKH3RLXV.
+Chip/Flash können per esptool verifiziert werden; Händlername allein bestätigt
+keine Boardrevision, LED-Bauart oder Ladeschaltung. Die folgende Belegung ist
+das neue Firmwareprofil, zentral in `sender/main/hardware.h` anpassbar.
+
+| Funktion | Anschluss |
+|---|---|
+| PTT 1 | GPIO4 ↔ Schließer ↔ GND |
+| PTT 2 | GPIO5 ↔ Schließer ↔ GND |
+| Pull-ups | je 10 kΩ von GPIO4/GPIO5 nach 3V3 |
+| INMP441 VDD | 3V3 |
+| INMP441 GND und L/R | GND (linker Kanal) |
+| INMP441 SCK/BCLK | GPIO7 |
+| INMP441 WS | GPIO8 |
+| INMP441 SD/DATA | GPIO9 |
+| BOOT / Pairing | GPIO0, integrierter BOOT-Taster |
+| RGB | WS2812-kompatibel auf GPIO48, optional |
+
+GPIO4/5 unterstützen unabhängig EXT1-Low-Wakeup. GPIO7/8/9 sind beim S3
+keine Boot-Strapping-Pins. Die Belegung lässt USB GPIO19/20 frei. Bei anderen
+Boards prüfen, ob diese Pins tatsächlich herausgeführt oder anderweitig belegt
+sind. Es wird kein MCLK benötigt. LED-Typ und GPIO48 am konkreten Board prüfen;
+es existieren unter ähnlichen Namen auch Varianten mit einfacher GPIO-LED.
+Für solche Varianten RGB deaktivieren bzw. das Hardwareprofil anpassen.
+
+Akku ausschließlich an den für das konkrete Board ausgewiesenen Akkuklemmen
+anschließen; Spannung, Polarität, Zellschutz und Ladecontroller prüfen.
+Weitere Einzelheiten: [Dual-PTT, Sleep und LEDs](DUAL-PTT.md).
+
 Diese Liste dokumentiert den bisher erprobten Aufbau. Sie ist keine Bestätigung
 für beliebige gleichnamige Nachbauten. Hersteller, Revision und Beschriftung prüfen.
-Neue Hardware wird erst nach genauer Zuordnung und Prüfung ergänzt.
+Der bisher erprobte C3-Aufbau ist nachfolgend separat dokumentiert; das neue
+S3-Profil benötigt die in [TESTING.md](TESTING.md) beschriebenen Hardwaretests.
 
 ## Nachgereichte Bestellreferenzen (13.12.2026)
 

@@ -1,0 +1,43 @@
+name: Firmware and configurator
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.4.1
+    strategy:
+      matrix:
+        target: [sender-esp32c3, sender-esp32s3, receiver-esp32s3]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and package
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          python tools/prepare_dependencies.py
+          python tools/build-firmware.py ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: funkptt-${{ matrix.target }}
+          path: dist/${{ matrix.target }}/
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python tools/run-tests.py
+  configurator:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build standalone configurator
+        shell: powershell
+        run: ./tools/build-configurator.ps1
+      - name: Test configurator codec
+        shell: powershell
+        run: ./tools/test-configurator.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FunkPTT-Konfiguration
+          path: FunkPTT-Konfiguration.exe

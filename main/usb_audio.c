@@ -28,8 +28,8 @@ bool tud_audio_set_itf_cb(uint8_t port,tusb_control_request_t const *r) { (void)
 bool tud_audio_set_itf_close_EP_cb(uint8_t port,tusb_control_request_t const *r) { (void)port;(void)r; return true; }
 uint16_t tud_hid_get_report_cb(uint8_t instance,uint8_t id,hid_report_type_t type,uint8_t *buf,uint16_t len) {
  (void)instance;
- if(id==4 && type==HID_REPORT_TYPE_FEATURE) {
-   uint8_t config[32];receiver_config_get(config);
+ if((id==4 || id==5) && type==HID_REPORT_TYPE_FEATURE) {
+   uint8_t config[32];if(id==5)receiver_config2_get(config);else receiver_config_get(config);
    if(len>32)len=32;
    memcpy(buf,config,len);return len;
  }
@@ -48,6 +48,7 @@ void tud_hid_set_report_cb(uint8_t instance,uint8_t id,hid_report_type_t type,ui
  (void)instance;
  if(id==2 && type==HID_REPORT_TYPE_FEATURE && len>=2 && buf[0]==0xA5) receiver_test(buf[1]);
  if(id==4 && type==HID_REPORT_TYPE_FEATURE)receiver_config_set(buf,len);
+ if(id==5 && type==HID_REPORT_TYPE_FEATURE)receiver_config2_set(buf,len);
 }
 void tud_umount_cb(void) { usb_diagnostics[4]++;receiver_usb_reset(); }
 void tud_suspend_cb(bool wake) { usb_diagnostics[5]++;usb_diagnostics[7]=wake; }

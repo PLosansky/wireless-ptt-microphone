@@ -62,29 +62,29 @@ def main():
                                 candidate.open()
                                 sender = candidate
                                 last_problem = None
-                                emit('USB', 'Beetle verbunden: ' + ports[0].device)
+                                emit('USB', 'Sender verbunden: ' + ports[0].device)
                             except (OSError, serial.SerialException) as exc:
                                 candidate.close()
                                 problem = str(exc)
                                 if problem != last_problem:
-                                    emit('USB', 'Beetle nicht lesbar: ' + problem)
+                                    emit('USB', 'Sender nicht lesbar: ' + problem)
                                     last_problem = problem
                 if sender is not None:
                     try:
                         pending += sender.read(min(sender.in_waiting, 8192))
                         while b'\n' in pending:
                             line, pending = pending.split(b'\n', 1)
-                            emit('C3', line.decode('utf-8', errors='replace').rstrip('\r'))
+                            emit('TX', line.decode('utf-8', errors='replace').rstrip('\r'))
                         if len(pending) > 16384:
-                            emit('C3', pending.decode('utf-8', errors='replace'))
+                            emit('TX', pending.decode('utf-8', errors='replace'))
                             pending = b''
                     except (OSError, serial.SerialException):
                         if pending:
-                            emit('C3', pending.decode('utf-8', errors='replace'))
+                            emit('TX', pending.decode('utf-8', errors='replace'))
                             pending = b''
                         sender.close()
                         sender = None
-                        emit('USB', 'Beetle getrennt (bei Deep Sleep normal)')
+                        emit('USB', 'Sender getrennt (bei Deep Sleep normal)')
                 if receiver is not None and now >= next_status:
                     next_status = now + .2
                     try:
@@ -113,7 +113,7 @@ def main():
             emit('INFO', 'Aufzeichnung beendet.')
         finally:
             if pending:
-                emit('C3', pending.decode('utf-8', errors='replace'))
+                emit('TX', pending.decode('utf-8', errors='replace'))
             if sender is not None:
                 sender.close()
             if receiver is not None:

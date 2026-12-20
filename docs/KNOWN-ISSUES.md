@@ -1,5 +1,14 @@
 # Bekannte Einschränkungen
 
+## Neues ESP32-S3-/Dual-PTT-Profil
+
+Siehe [Kompatibilitätsmatrix](DUAL-PTT.md) und [offene Hardwaretests](TESTING.md).
+S3-Betrieb benötigt den aktualisierten Empfänger. Die konkrete Super-Mini-
+Boardrevision, die WS2812-Ausführung und die Ladeschaltung müssen vor Ort geprüft
+werden. Ein erfolgreicher Build belegt keine Wake-up-Latenz oder Stromaufnahme.
+Der Tastenvorrang kann die Reihenfolge zweier bereits beim Wakeup gehaltener
+Tasten nicht rekonstruieren; in diesem Fall gewinnt PTT1.
+
 ## Sender startet bei ausbleibendem Sendecallback neu
 
 `sender/main/sender.c` wartet maximal 100 ms auf die Fertigmeldung eines

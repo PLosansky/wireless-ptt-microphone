@@ -19,5 +19,7 @@ void receiver_test(unsigned command);
 void receiver_usb_reset(void);
 void receiver_config_get(uint8_t *out);
 void receiver_config_set(const uint8_t *data, size_t len);
+void receiver_config2_get(uint8_t *out);
+void receiver_config2_set(const uint8_t *data, size_t len);
 void receiver_keyboard(uint8_t *modifier, uint8_t keys[6]);
 extern uint32_t usb_diagnostics[8];

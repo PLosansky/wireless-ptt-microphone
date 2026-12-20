@@ -5,6 +5,12 @@ an ESP32-S3 USB audio/HID receiver and a standalone Windows configurator.
 Previously developed as **FunkPTT**; device names and existing firmware/tool
 filenames retain that name for compatibility. Documentation below is in German.
 
+**Erweiterung:** Ein generischer ESP32-S3 kann jetzt als Sender mit zwei
+PTT-Tasten verwendet werden. Die zuerst gedrückte Taste bestimmt das HID-Kürzel,
+bis beide losgelassen sind; Audio läuft, solange mindestens eine gehalten wird.
+ESP32-C3 bleibt unterstützt. [Hardware, LEDs und Kompatibilität](docs/DUAL-PTT.md),
+[Build/Flash](docs/BUILD.md) und [Tests](docs/TESTING.md).
+
 Ein drahtloses Push-to-Talk-Mikrofon auf Basis von ESP32-C3 und ESP32-S3.
 Der Empfänger erscheint am PC als USB-Mikrofon und USB-Tastatur. Ein Tastendruck
 am batteriebetriebenen Sender startet die Audioübertragung über ESP-NOW und hält
@@ -14,7 +20,7 @@ auf Wunsch eine konfigurierbare Tastenkombination gedrückt.
 erprobt, aber noch mit bekannten Fehlern. Insbesondere können Sender-Neustarts
 und Audioaussetzer auftreten. Siehe [bekannte Einschränkungen](docs/KNOWN-ISSUES.md).
 Die genaue Stückliste wird vom Projektinhaber noch vervollständigt. Neue
-Hardwarevarianten sind noch nicht Bestandteil dieses dokumentierten Stands.
+Hardwarevarianten müssen anhand des jeweiligen Profils und der Testliste geprüft werden.
 
 ```mermaid
 flowchart LR
@@ -104,7 +110,7 @@ Informationen prüfen. USB-Anschluss und Logging können das Fehlerbild verände
 | Verzeichnis | Inhalt |
 |---|---|
 | `main/` | S3-Firmware, USB-Deskriptoren und gemeinsames Funkprotokoll |
-| `sender/main/` | C3-Firmware, I²S, PTT und Energiesparzustände |
+| `sender/main/` | gemeinsame C3-/S3-Senderfirmware, Hardwareprofile, I²S und PTT |
 | `tools/` | Windows-Konfigurator, HID-Werkzeug und Diagnose-Logger |
 | `cmake/` | ESP-IDF-Komponentendefinition für den festgelegten TinyUSB-Stand |
 | `docs/` | Aufbau, Buildanleitung, Protokoll und bekannte Einschränkungen |

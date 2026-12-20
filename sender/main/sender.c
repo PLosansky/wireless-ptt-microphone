@@ -22,13 +22,15 @@
 #include "soc/soc.h"
 #include "soc/rtc_cntl_reg.h"
 #include "protocol.h"
+#include "hardware.h"
+#include "ptt_buttons.h"
+#if RGB_LED && LED_PIN >= 0
+#include "led_strip.h"
+#endif
+#if CONFIG_IDF_TARGET_ESP32S3
+#include "driver/rtc_io.h"
+#endif
 
-#define PTT_PIN 0 /* Actual wiring confirmed by the user's board photo. */
-#define BOOT_PIN 9
-#define LED_PIN 10
-#define MIC_SCK 4
-#define MIC_WS 6
-#define MIC_SD 5
 #define CHANNEL 6
 typedef struct { uint32_t version; uint8_t mac[6],key[16]; } peer_t;
 typedef struct { uint8_t mac[6],data[250]; int len; } message_t;
@@ -38,11 +40,18 @@ static QueueHandle_t rx;
 static SemaphoreHandle_t sent;
 static volatile bool tx_ok;
 static bool paired,pairing,offered,active,start_ack,stop_ack,stopping,tone,test_drop;
-static bool i2s_on,boot_triggered,ptt_raw,ptt_stable;
+static bool i2s_on,boot_triggered;
+static ptt_buttons_t buttons;
+static uint8_t stream_button=1;
+static int64_t paired_at,reachable_at,error_until;
+#if PTT_COUNT == 2
+static int64_t next_probe;
+#endif
+static uint32_t probe_seq;
 static i2s_chan_handle_t mic;
 static uint32_t session,seq,audio_index,control_seq,ack_seq,tx_count,tx_fail;
 static int64_t pair_end,next_pair,heartbeat,stop_deadline,awake_until,test_until;
-static int64_t boot_since,debounce_since,warm_until,last_ack,next_tone;
+static int64_t boot_since,warm_until,last_ack,next_tone;
 static int64_t service_until;
 static int64_t pair_retry_at;
 static uint32_t mic_frames,mic_nonzero[2],mic_peak[2],mic_errors;
@@ -50,7 +59,53 @@ static int64_t mic_report_at;
 RTC_DATA_ATTR static bool mic_warmed;
 static const uint8_t broadcast[6]={255,255,255,255,255,255};
 static int64_t now_ms(void) {return esp_timer_get_time()/1000;}
-static void led(bool on) {gpio_set_level(LED_PIN,on?1:0);}
+#if RGB_LED && LED_PIN >= 0
+static led_strip_handle_t strip;
+#endif
+static void led_rgb(unsigned r,unsigned g,unsigned b) {
+#if LED_PIN >= 0
+#if RGB_LED
+ static unsigned previous=0xFFFFFFFF;
+ unsigned value=(r<<16)|(g<<8)|b;
+ if(value==previous)return;
+ ESP_ERROR_CHECK(led_strip_set_pixel(strip,0,r,g,b));ESP_ERROR_CHECK(led_strip_refresh(strip));previous=value;
+#else
+ gpio_set_level(LED_PIN,(r||g||b)?1:0);
+#endif
+#endif
+}
+static void led(bool on) {
+#if RGB_LED
+ led_rgb(0,on?LED_BRIGHTNESS:0,0);
+#else
+ led_rgb(on?1:0,0,0);
+#endif
+}
+static uint8_t read_buttons(void) {
+ uint8_t bits=!gpio_get_level(PTT_PIN);
+#if PTT_COUNT == 2
+ if(!gpio_get_level(PTT2_PIN))bits|=2;
+#endif
+ return bits;
+}
+static void status_led(int64_t now) {
+#if RGB_LED
+ if(pairing)led_rgb(0,0,(now/250)%2?LED_BRIGHTNESS:0);
+ else if(now<error_until)led_rgb(LED_BRIGHTNESS,0,0);
+ else if(active) {
+   if(!start_ack && now-last_ack<400)led_rgb(LED_BRIGHTNESS/2,LED_BRIGHTNESS/3,0);
+   else if(!start_ack || now-last_ack>=400)led_rgb(LED_BRIGHTNESS,0,0);
+   else if(tone||now>=warm_until)led(true);
+   else led(false);
+ } else if(now<paired_at)led(true);
+ else if(!paired)led_rgb(LED_BRIGHTNESS/2,LED_BRIGHTNESS/3,0);
+ else if(reachable_at && now-reachable_at<1500)led_rgb(0,0,LED_BRIGHTNESS/8);
+ else if(now<1000)led_rgb((now/250)%2?LED_BRIGHTNESS/2:0,LED_BRIGHTNESS/3,0);
+ else led_rgb(LED_BRIGHTNESS,0,0);
+#else
+ led(pairing?(now/200)%2:active&&start_ack&&now-last_ack<400&&(tone||now>=warm_until));
+#endif
+}
 static void hmac(const void *buf,size_t len,uint8_t *out) {
  uint8_t digest[32];mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),peer.key,16,buf,len,digest);memcpy(out,digest,16);
 }
@@ -73,7 +128,13 @@ static void add_peer(const uint8_t *mac,bool encrypt) {
  ESP_ERROR_CHECK(esp_now_is_peer_exist(mac)?esp_now_mod_peer(&p):esp_now_add_peer(&p));
 }
 static bool send_packet(uint8_t type,bool held,const void *payload,uint16_t samples,bool auth,uint32_t sequence) {
- uint8_t data[250];fp_header_t h={.magic=FP_MAGIC,.version=1,.type=type,.flags=held,
+ uint8_t version=1,flags=held;
+#if PTT_COUNT == 2
+ if(type==FP_PTT||type==FP_AUDIO||type==FP_PING) {
+   version=2;flags=4|(held?1:0)|(held&&stream_button==2?2:0);
+ }
+#endif
+ uint8_t data[250];fp_header_t h={.magic=FP_MAGIC,.version=version,.type=type,.flags=flags,
   .session=session,.sequence=sequence,.sample_index=audio_index,.samples=samples};
  memcpy(data,&h,24);size_t len=24+samples*2;
  if(samples)memcpy(data+24,payload,samples*2);
@@ -100,7 +161,7 @@ static void receive(void) {
  message_t m;
  while(xQueueReceive(rx,&m,0)==pdTRUE) {
    fp_header_t h;memcpy(&h,m.data,24);
-   if(h.magic!=FP_MAGIC||h.version!=1||h.session!=session)continue;
+   if(h.magic!=FP_MAGIC||(h.version!=1&&h.version!=2)||h.session!=session)continue;
    if(pairing && h.type==FP_OFFER && m.len==47 && m.data[46]==CHANNEL &&
       memcmp(m.mac,m.data+40,6)==0) {
      if(offered)continue;
@@ -112,11 +173,12 @@ static void receive(void) {
    }
    if(!valid(&m))continue;
    if(pairing && h.type==FP_PAIRED) {
-     paired=true;pairing=false;offered=false;awake_until=now_ms()+15000;
+     paired=true;pairing=false;offered=false;awake_until=now_ms()+15000;paired_at=now_ms()+600;reachable_at=now_ms();
      printf("PAIRED %02x:%02x:%02x:%02x:%02x:%02x\n",peer.mac[0],peer.mac[1],peer.mac[2],peer.mac[3],peer.mac[4],peer.mac[5]);
    }
-   if(h.type==FP_ACK && h.sequence==control_seq && !!h.flags==!stopping) {
-     ack_seq=h.sequence;last_ack=now_ms();
+   if(h.type==FP_ACK && !active && !stopping && h.sequence==probe_seq && !(h.flags&1))reachable_at=now_ms();
+   if(h.type==FP_ACK && h.sequence==control_seq && !!(h.flags&1)==!stopping) {
+     ack_seq=h.sequence;last_ack=now_ms();reachable_at=last_ack;
      if(stopping)stop_ack=true;else start_ack=true;
    }
  }
@@ -124,6 +186,7 @@ static void receive(void) {
 static void begin_stream(bool use_tone) {
  if(!paired||pairing||active||stopping)return;
  session=esp_random();if(!session)session=1;
+ stream_button=buttons.winner?buttons.winner:1;
  seq=1;audio_index=0;start_ack=false;active=true;tone=use_tone;test_drop=false;
  control_seq=seq++;heartbeat=now_ms();last_ack=heartbeat;
  if(!tone) {ESP_ERROR_CHECK(i2s_channel_enable(mic));i2s_on=true;warm_until=now_ms()+(mic_warmed?20:270);}
@@ -171,9 +234,17 @@ static void sleep_now(void) {
  stop_mic();led(false);esp_wifi_stop();
  gpio_reset_pin(MIC_SCK);gpio_set_direction(MIC_SCK,GPIO_MODE_OUTPUT);gpio_set_level(MIC_SCK,0);
  gpio_reset_pin(MIC_WS);gpio_set_direction(MIC_WS,GPIO_MODE_OUTPUT);gpio_set_level(MIC_WS,0);
- gpio_hold_en(MIC_SCK);gpio_hold_en(MIC_WS);gpio_hold_en(LED_PIN);gpio_deep_sleep_hold_en();
- ESP_ERROR_CHECK(esp_deep_sleep_enable_gpio_wakeup(1ULL<<PTT_PIN,ESP_GPIO_WAKEUP_GPIO_LOW));
- printf("SLEEP wake=GPIO0 LOW\n");fflush(stdout);
+ gpio_hold_en(MIC_SCK);gpio_hold_en(MIC_WS);
+#if LED_PIN >= 0
+ gpio_hold_en(LED_PIN);
+#endif
+ gpio_deep_sleep_hold_en();
+#if CONFIG_IDF_TARGET_ESP32S3
+ ESP_ERROR_CHECK(esp_sleep_enable_ext1_wakeup_io(PTT_WAKE_MASK,ESP_EXT1_WAKEUP_ANY_LOW));
+#else
+ ESP_ERROR_CHECK(esp_deep_sleep_enable_gpio_wakeup(PTT_WAKE_MASK,ESP_GPIO_WAKEUP_GPIO_LOW));
+#endif
+ printf("SLEEP wake mask=%llx LOW\n",(unsigned long long)PTT_WAKE_MASK);fflush(stdout);
  usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(30));esp_deep_sleep_start();
 }
 static void console(void) {
@@ -192,14 +263,31 @@ static void console(void) {
      else if(!strcmp(line,"bootloader")) {REG_SET_BIT(RTC_CNTL_OPTION1_REG,RTC_CNTL_FORCE_DOWNLOAD_BOOT);esp_restart();}
      else if(!strcmp(line,"status"))printf("STATUS paired=%u pairing=%u active=%u stop=%u ack=%lu tx=%lu fail=%lu ptt=%d boot=%d\n",
        paired,pairing,active,stopping,(unsigned long)ack_seq,(unsigned long)tx_count,(unsigned long)tx_fail,!gpio_get_level(PTT_PIN),!gpio_get_level(BOOT_PIN));
+     printf("BUTTONS raw=%u stable=%u winner=%u stream=%u\n",read_buttons(),buttons.stable,buttons.winner,stream_button);
      fflush(stdout);
    } else if(pos<sizeof(line)-1)line[pos++]=ch;
  }
 }
 void app_main(void) {
- gpio_deep_sleep_hold_dis();gpio_hold_dis(MIC_SCK);gpio_hold_dis(MIC_WS);gpio_hold_dis(LED_PIN);
- gpio_config_t keys={.pin_bit_mask=(1ULL<<PTT_PIN)|(1ULL<<BOOT_PIN),.mode=GPIO_MODE_INPUT,.pull_up_en=1};
- ESP_ERROR_CHECK(gpio_config(&keys));gpio_set_direction(LED_PIN,GPIO_MODE_OUTPUT);led(false);
+ gpio_deep_sleep_hold_dis();gpio_hold_dis(MIC_SCK);gpio_hold_dis(MIC_WS);
+#if LED_PIN >= 0
+ gpio_hold_dis(LED_PIN);
+#endif
+#if CONFIG_IDF_TARGET_ESP32S3
+ rtc_gpio_deinit(PTT_PIN);rtc_gpio_deinit(PTT2_PIN);
+#endif
+ gpio_config_t keys={.pin_bit_mask=PTT_WAKE_MASK|(1ULL<<BOOT_PIN),.mode=GPIO_MODE_INPUT,.pull_up_en=1};
+ ESP_ERROR_CHECK(gpio_config(&keys));
+#if LED_PIN >= 0
+#if RGB_LED
+ led_strip_config_t strip_cfg={.strip_gpio_num=LED_PIN,.max_leds=1,.led_model=LED_MODEL_WS2812,.led_pixel_format=LED_PIXEL_FORMAT_GRB};
+ led_strip_rmt_config_t rmt={.clk_src=RMT_CLK_SRC_DEFAULT,.resolution_hz=10000000};
+ ESP_ERROR_CHECK(led_strip_new_rmt_device(&strip_cfg,&rmt,&strip));
+#else
+ gpio_set_direction(LED_PIN,GPIO_MODE_OUTPUT);
+#endif
+#endif
+ led(false);
  usb_serial_jtag_driver_config_t usb={.tx_buffer_size=2048,.rx_buffer_size=256};ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb));
  ESP_ERROR_CHECK(nvs_flash_init());ESP_ERROR_CHECK(nvs_open("funkptt_tx",NVS_READWRITE,&nvs));
  size_t size=sizeof(peer);paired=nvs_get_blob(nvs,"peer",&peer,&size)==ESP_OK && size==sizeof(peer)&&peer.version==1;
@@ -219,13 +307,12 @@ void app_main(void) {
    .slot_cfg=I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT,I2S_SLOT_MODE_STEREO),
    .gpio_cfg={.mclk=I2S_GPIO_UNUSED,.bclk=MIC_SCK,.ws=MIC_WS,.dout=I2S_GPIO_UNUSED,.din=MIC_SD}};
  ESP_ERROR_CHECK(i2s_channel_init_std_mode(mic,&audio));gpio_pulldown_en(MIC_SD);
- awake_until=now_ms()+(esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_GPIO?1500:15000);
- printf("READY Beetle V2 PTT=0 BOOT=9 LED=10 I2S=4/6/5 paired=%u wake=%d\n",paired,esp_sleep_get_wakeup_cause());fflush(stdout);
+ awake_until=now_ms()+((esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_GPIO || esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_EXT1)?1500:15000);
+ printf("READY %s PTT=%d/%d BOOT=%d LED=%d I2S=%d/%d/%d paired=%u wake=%d\n",BOARD_NAME,PTT_PIN,PTT2_PIN,BOOT_PIN,LED_PIN,MIC_SCK,MIC_WS,MIC_SD,paired,esp_sleep_get_wakeup_cause());fflush(stdout);
  while(1) {
    console();receive();int64_t now=now_ms();
-   bool raw=!gpio_get_level(PTT_PIN);
-   if(raw!=ptt_raw) {ptt_raw=raw;debounce_since=now;}
-   if(now-debounce_since>=15)ptt_stable=raw;
+   uint8_t raw=read_buttons();
+   ptt_buttons_tick(&buttons,raw,now);
    bool boot=!gpio_get_level(BOOT_PIN);
    if(!boot) {boot_since=0;boot_triggered=false;}
    else {if(!boot_since)boot_since=now;
@@ -235,14 +322,14 @@ void app_main(void) {
      }
    }
    if(pairing) {
-     led((now/200)%2);
+
      if(pair_retry_at && now>=pair_retry_at) {
        esp_now_del_peer(peer.mac);offered=false;pair_retry_at=0;next_pair=0;
      }
-     if(now>=pair_end) {pairing=false;awake_until=now+1500;printf("PAIR timeout\n");}
+     if(now>=pair_end) {pairing=false;error_until=now+1500;awake_until=now+1500;printf("PAIR timeout\n");}
      else if(now>=next_pair) {next_pair=now+300;send_packet(offered?FP_CONFIRM:FP_HELLO,false,NULL,0,offered,++seq);}
    } else {
-     bool wanted=ptt_stable||now<test_until;
+     bool wanted=buttons.stable||now<test_until;
      if(wanted&&!active&&!stopping&&!boot&&!test_drop)begin_stream(now<test_until);
      if(active&&!wanted)begin_stop();
      if(active && now-heartbeat>=100) {
@@ -255,9 +342,14 @@ void app_main(void) {
          stopping=false;awake_until=now+500;
        } else if(now-heartbeat>=30) {heartbeat=now;send_packet(FP_PTT,false,NULL,0,true,control_seq);}
      }
-     led(active&&start_ack&&now-last_ack<400&&(tone||now>=warm_until));
+     #if PTT_COUNT == 2
+     if(paired&&!active&&!stopping&&!wanted&&now>=next_probe) {
+       next_probe=now+1000;probe_seq=++seq;send_packet(FP_PING,false,NULL,0,true,probe_seq);
+     }
+#endif
      if(!wanted)test_drop=false;
    }
+   status_led(now);
    if(!active&&!stopping&&!pairing&&!raw&&!boot&&now>=awake_until&&now>=service_until)sleep_now();
    vTaskDelay(pdMS_TO_TICKS(1));
  }
