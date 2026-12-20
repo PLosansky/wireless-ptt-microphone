@@ -40,6 +40,7 @@ Abweichungen notieren. Bei HID-Tests eine geeignete Testanwendung verwenden.
 |---|---|
 | PTT1-Wakeup | schlafen lassen, nur GPIO4-Taster drücken: startet Audio und Kürzel 1 |
 | PTT2-Wakeup | schlafen lassen, nur GPIO5-Taster drücken: startet Audio und Kürzel 2 |
+| Ohne externe Pull-ups | GPIO4/5 offen lassen: nach einmaligem Einschlafen kein selbständiges Aufwachen; anschließend jeden Taster direkt gegen GND testen |
 | Beide beim Wakeup | beide halten: einmalige Sitzung, PTT1 gewinnt, kein Reset |
 | PTT1 dann PTT2 | PTT1 halten, PTT2 drücken: Kürzel 1 bleibt allein aktiv |
 | PTT2 dann PTT1 | umgekehrt: Kürzel 2 bleibt allein aktiv |

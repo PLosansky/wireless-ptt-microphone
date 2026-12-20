@@ -27,9 +27,14 @@ Konfiguration erreicht nur den USB-Empfänger und hat keinen Sender-Schreibkanal
 
 S3: GPIO4 und GPIO5 sind RTC-Eingänge; IDF 5.4.1 unterstützt
 `esp_sleep_enable_ext1_wakeup_io(mask, ESP_EXT1_WAKEUP_ANY_LOW)`.
-Jede Taste weckt einzeln. Beide Eingänge benötigen externe 10-kΩ-Pull-ups gegen
-3V3. Interne Pull-ups sind im Wachbetrieb zusätzlich eingeschaltet; auf sie
-allein wird im Deep Sleep nicht vertraut. GPIO7/8/9 sind normale S3-I²S-Pins;
+Jede Taste weckt einzeln. Externe Pull-ups sind optional: im Wachbetrieb werden
+die internen GPIO-Pull-ups aktiviert; vor Deep Sleep richtet die Firmware beide
+Pins ausdrücklich als RTC-Eingänge mit Pull-up und ohne Pull-down ein. IDF hält
+diese Konfiguration mit RTC-HOLD auch bei abgeschalteter RTC_PERIPH-Domäne.
+Die Taster können daher direkt zwischen GPIO4/GPIO5 und GND angeschlossen
+werden. Auch unbeschaltete Eingänge erhalten einen definierten Ruhepegel.
+Optional können bei störanfälliger Verdrahtung je 10 kΩ gegen 3V3 ergänzt werden.
+GPIO7/8/9 sind normale S3-I²S-Pins;
 GPIO19/20 bleiben für USB frei. GPIO0 ist ein Strapping-Pin.
 
 Der C3 nutzt unverändert seinen GPIO0-Low-Wakeup. Die bestehenden Wartezeiten

@@ -240,6 +240,15 @@ static void sleep_now(void) {
 #endif
  gpio_deep_sleep_hold_en();
 #if CONFIG_IDF_TARGET_ESP32S3
+ /* EXT1 switches the pads from digital GPIO to RTC IO. Configure RTC pulls
+  * explicitly before IDF latches them with HOLD and powers RTC_PERIPH down. */
+ const gpio_num_t wake_pins[]={PTT_PIN,PTT2_PIN};
+ for(unsigned i=0;i<sizeof(wake_pins)/sizeof(wake_pins[0]);i++) {
+   ESP_ERROR_CHECK(rtc_gpio_init(wake_pins[i]));
+   ESP_ERROR_CHECK(rtc_gpio_set_direction(wake_pins[i],RTC_GPIO_MODE_INPUT_ONLY));
+   ESP_ERROR_CHECK(rtc_gpio_pulldown_dis(wake_pins[i]));
+   ESP_ERROR_CHECK(rtc_gpio_pullup_en(wake_pins[i]));
+ }
  ESP_ERROR_CHECK(esp_sleep_enable_ext1_wakeup_io(PTT_WAKE_MASK,ESP_EXT1_WAKEUP_ANY_LOW));
 #else
  ESP_ERROR_CHECK(esp_deep_sleep_enable_gpio_wakeup(PTT_WAKE_MASK,ESP_GPIO_WAKEUP_GPIO_LOW));
@@ -309,6 +318,7 @@ void app_main(void) {
  ESP_ERROR_CHECK(i2s_channel_init_std_mode(mic,&audio));gpio_pulldown_en(MIC_SD);
  awake_until=now_ms()+((esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_GPIO || esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_EXT1)?1500:15000);
  printf("READY %s PTT=%d/%d BOOT=%d LED=%d I2S=%d/%d/%d paired=%u wake=%d\n",BOARD_NAME,PTT_PIN,PTT2_PIN,BOOT_PIN,LED_PIN,MIC_SCK,MIC_WS,MIC_SD,paired,esp_sleep_get_wakeup_cause());fflush(stdout);
+ printf("RESET reason=%d\n",esp_reset_reason());fflush(stdout);
  while(1) {
    console();receive();int64_t now=now_ms();
    uint8_t raw=read_buttons();

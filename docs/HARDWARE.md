@@ -12,7 +12,7 @@ das neue Firmwareprofil, zentral in `sender/main/hardware.h` anpassbar.
 |---|---|
 | PTT 1 | GPIO4 ↔ Schließer ↔ GND |
 | PTT 2 | GPIO5 ↔ Schließer ↔ GND |
-| Pull-ups | je 10 kΩ von GPIO4/GPIO5 nach 3V3 |
+| Pull-ups | intern, auch für Deep Sleep eingerichtet; externe 10 kΩ nach 3V3 optional |
 | INMP441 VDD | 3V3 |
 | INMP441 GND und L/R | GND (linker Kanal) |
 | INMP441 SCK/BCLK | GPIO7 |
