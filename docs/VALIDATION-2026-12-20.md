@@ -17,6 +17,7 @@ bis zum Loslassen beider Tasten umgesetzt.
 | C-Hosttest der echten Empfängerquelle | bestanden |
 | Python-Konfigurationstests | 5 bestanden |
 | Windows-Configurator, .NET Framework AnyCPU | gebaut |
+| Saubere GitHub-Umgebung, ESP-IDF 5.4.1 | alle drei Firmware-Targets, Hosttests und Windows-Configurator bestanden |
 | C#-Codec-/Presettests | bestanden |
 | Configurator an echtem Empfänger | beide Konfigurationen getrennt gelesen/identisch geschrieben; PTT1 erhalten |
 | Neuer Sender an COM4 | ESP32-S3 Rev. 0.2, 4 MB Flash; Firmware geflasht und gestartet |
@@ -39,9 +40,10 @@ Kein `erase_flash`, kein Factory-Image und keine NVS-Komponente wurden geflasht.
 ## Grenzen der Prüfung
 
 Verwendet wurde die vorhandene lokale ESP-IDF-Installation `v5.4.1-dirty`, mit
-ESP-GCC 14.2.0 und esptool 4.13.0. Der Build ist damit lokal bestätigt;
-eine unabhängige saubere IDF-Installation wird durch den neuen CI-Workflow
-abgedeckt, ist aber nicht allein durch diesen lokalen Lauf bewiesen.
+ESP-GCC 14.2.0 und esptool 4.13.0. Zusätzlich bestand der vollständige
+[GitHub-Actions-Lauf für Codecommit 978711c](https://github.com/PLosansky/wireless-ptt-microphone/actions/runs/50645141144):
+alle drei Firmwarebuilds im sauberen Image `espressif/idf:v5.4.1`, C-/Python-
+Hosttests sowie Windows-Build und Configuratortests waren erfolgreich.
 Der erste Versuch scheiterte an Windows-Pfadlängen; ein kürzeres separates
 Build-Verzeichnis löste dies. Die veröffentlichten Pakete stammen aus den
 erfolgreichen abschließenden Builds.

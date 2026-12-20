@@ -6,9 +6,11 @@
 - Git und Python in der aktivierten ESP-IDF-Umgebung.
 - Für den Windows-Konfigurator: Windows und der .NET-Framework-C#-Compiler.
 
-Die bisherige lokale Entwicklung nutzte eine als `v5.4.1-dirty` gemeldete
-ESP-IDF-Installation. Eine unabhängige Prüfung gegen eine unveränderte Installation
-steht noch aus. Die folgenden Befehle enthalten keine persönlichen Installationspfade.
+Die lokale Entwicklung nutzt eine als `v5.4.1-dirty` gemeldete
+ESP-IDF-Installation. Alle drei Targets wurden zusätzlich am 20.12.2026 in
+GitHub Actions mit dem sauberen Image `espressif/idf:v5.4.1` erfolgreich gebaut;
+siehe [Validierungsbericht](VALIDATION-2026-12-20.md). Die folgenden Befehle
+enthalten keine persönlichen Installationspfade.
 
 ## TinyUSB vorbereiten
 
