@@ -12,6 +12,14 @@ static void keyboard(unsigned key) {
  assert(modifier==0 && keys[0]==key);
  for(unsigned i=1;i<6;i++)assert(!keys[i]);
 }
+static void audio_packet(uint8_t version,uint8_t flags,uint32_t id,uint32_t index) {
+ rx_item_t item={0};item.len=200;memcpy(item.mac,pair.mac,6);
+ fp_header_t h={.magic=FP_MAGIC,.version=version,.type=FP_AUDIO,.flags=flags,
+   .session=id,.sequence=2+index/80,.sample_index=index,.samples=80};
+ memcpy(item.data,&h,24);
+ for(unsigned i=0;i<80;i++){int16_t sample=1234;memcpy(item.data+24+2*i,&sample,2);}
+ process(&item);
+}
 int main(void) {
  /* Upgrade migration keeps a saved PTT1; no write required on startup. */
  uint8_t before[9]={1,1,0,104};memcpy(saved_first,before,9);has_first=true;
@@ -32,7 +40,30 @@ int main(void) {
  config[10]=1;receiver_config2_set(config,32);assert(config2_result==1);
  config[10]=0;nvs_fail=true;receiver_config2_set(config,32);assert(config2_result==3);nvs_fail=false;
  packet(2,3,14,1);assert(!receiver_ptt()); /* malformed operational flags */
+ /* The actual legacy C3 audio format must reach the USB PCM producer. */
+ packet(1,1,16,1);
+ for(unsigned i=0;i<6;i++)audio_packet(1,1,16,i*80);
+ int16_t pcm[16];receiver_audio(pcm,16);
+ for(unsigned i=0;i<16;i++)assert(pcm[i]==1234);
+ assert(radio_diag[5]==6 && radio_diag[6]==6);
+ packet(2,7,17,1);audio_packet(2,5,17,0);assert(count==0);
+ for(unsigned i=0;i<6;i++)audio_packet(2,7,17,i*80);
+ receiver_audio(pcm,16);for(unsigned i=0;i<16;i++)assert(pcm[i]==1234);
+ assert(radio_diag[5]==13 && radio_diag[6]==12);
+ receiver_usb_reset();
+ test_send_error=12345;packet(1,1,18,1);test_send_error=0;
+ assert(radio_diag[1]==1 && radio_diag[2]==12345);
+ sent(NULL,ESP_NOW_SEND_SUCCESS);sent(NULL,ESP_NOW_SEND_FAIL);
+ uint32_t radio[8];receiver_radio_status((uint8_t *)radio);
+ assert(radio[3]==1 && radio[4]==1 && radio[6]==12);
+ receiver_usb_reset();receiver_pair();
+ rx_item_t hello={0};hello.len=24;memcpy(hello.mac,pair.mac,6);
+ fp_header_t request={.magic=FP_MAGIC,.version=1,.type=FP_HELLO,.session=19,.sequence=1};
+ memcpy(hello.data,&request,24);process(&hello);
+ assert(candidate_valid); /* Stored peer retry must get a new OFFER, too. */
+ assert(paired);test_time+=30001;receiver_tick();assert(!candidate_valid && paired);
  packet(1,1,15,1);keyboard(104);receiver_test(5);keyboard(0);
+ puts("PASS: legacy/dual audio reaches PCM output; radio diagnostics expose send failures");
  puts("PASS: NVS migration, legacy/dual PTT, busy/invalid writes, timeout, reset, pairing, restart recovery");
  return 0;
 }

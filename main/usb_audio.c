@@ -28,6 +28,11 @@ bool tud_audio_set_itf_cb(uint8_t port,tusb_control_request_t const *r) { (void)
 bool tud_audio_set_itf_close_EP_cb(uint8_t port,tusb_control_request_t const *r) { (void)port;(void)r; return true; }
 uint16_t tud_hid_get_report_cb(uint8_t instance,uint8_t id,hid_report_type_t type,uint8_t *buf,uint16_t len) {
  (void)instance;
+ if(id==6 && type==HID_REPORT_TYPE_FEATURE) {
+   uint8_t radio[32];receiver_radio_status(radio);
+   if(len>32)len=32;
+   memcpy(buf,radio,len);return len;
+ }
  if((id==4 || id==5) && type==HID_REPORT_TYPE_FEATURE) {
    uint8_t config[32];if(id==5)receiver_config2_get(config);else receiver_config_get(config);
    if(len>32)len=32;

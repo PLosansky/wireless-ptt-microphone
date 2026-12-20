@@ -6,7 +6,7 @@ jobs:
     container: espressif/idf:v5.4.1
     strategy:
       matrix:
-        target: [sender-esp32c3, sender-esp32s3, receiver-esp32s3]
+        target: [sender-esp32c3, sender-esp32s3, receiver-esp32s3, receiver-esp32s3-devkit]
     steps:
       - uses: actions/checkout@v4
       - name: Build and package

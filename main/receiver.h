@@ -3,7 +3,10 @@
 #include <stdint.h>
 #include <stddef.h>
 #define BOOT_GPIO 0
-#define LED_GPIO 21
+#ifndef FP_RECEIVER_LED_GPIO
+#define FP_RECEIVER_LED_GPIO 21
+#endif
+#define LED_GPIO FP_RECEIVER_LED_GPIO
 #define RADIO_CHANNEL 6
 #define PTT_KEYCODE 0x42 /* USB HID F9 */
 void receiver_init(void);
@@ -15,6 +18,7 @@ bool receiver_ptt(void);
 bool receiver_error(void);
 void receiver_audio(int16_t *out, size_t samples);
 void receiver_status(uint8_t *out);
+void receiver_radio_status(uint8_t *out);
 void receiver_test(unsigned command);
 void receiver_usb_reset(void);
 void receiver_config_get(uint8_t *out);

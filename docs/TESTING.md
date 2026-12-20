@@ -26,7 +26,7 @@ Fehlerbehandlung und unabhängiges Schreiben von PTT2.
 Der C#-Test prüft Ctrl+Q, F13/F14, Audio-only, beide Report-IDs und ungültige
 Kombinationen. Hardwaremodus prüft zusätzlich Rücklesen/Schreiben und den Erhalt
 von PTT1 beim Schreiben von PTT2. Keine Tastenkonfiguration während PTT ändern.
-GitHub Actions baut alle drei IDF-Targets und die Windows-EXE und führt die
+GitHub Actions baut alle vier Firmwarevarianten und die Windows-EXE und führt die
 Hosttests aus. Ein CI-Lauf ersetzt keine physische Prüfung.
 
 ## Manuell an den verdrahteten Geräten

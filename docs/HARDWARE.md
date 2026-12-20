@@ -118,6 +118,9 @@ für andere Boards oder Akkulaufzeiten.
 
 ## Empfänger: ESP32-S3-Zero
 
+Das große N16R8-Development-Board hat ein separates
+[Empfängerprofil mit RGB auf GPIO48](RECEIVER-DEVKIT.md).
+
 - Native USB-Verbindung zum PC; USB-Datenleitungen nicht anderweitig verwenden.
 - BOOT: GPIO0. RGB-LED/WS2812: GPIO21 im bisherigen Aufbau.
 - Blau blinkend: Kopplungsfenster. Grün: aktive PTT-Sitzung.

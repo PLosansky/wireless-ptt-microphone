@@ -25,10 +25,12 @@ typedef struct { int unused; } wifi_init_config_t;
 #define WIFI_INIT_CONFIG_DEFAULT() {0}
 typedef struct {uint8_t peer_addr[6],lmk[16];int channel,ifidx;bool encrypt;} esp_now_peer_info_t;
 typedef struct {const uint8_t *src_addr;} esp_now_recv_info_t;
+typedef enum {ESP_NOW_SEND_SUCCESS,ESP_NOW_SEND_FAIL} esp_now_send_status_t;
 static int64_t test_time;
 static uint8_t saved_first[9],saved_second[9];
 static bool has_first,has_second,nvs_fail;
 static int sent_replies;
+static int test_send_error;
 static int64_t esp_timer_get_time(void){return test_time*1000;}
 static int nvs_flash_init(void){return 0;}
 static int nvs_open(const char *n,int mode,nvs_handle_t *h){*h=1;return 0;}
@@ -62,11 +64,12 @@ static int esp_wifi_set_channel(int a,int b){return 0;}
 static int esp_now_init(void){return 0;}
 static int esp_now_set_pmk(const void *p){return 0;}
 static int esp_now_register_recv_cb(void (*f)(const esp_now_recv_info_t *,const uint8_t *,int)){return 0;}
+static int esp_now_register_send_cb(void (*f)(const uint8_t *,esp_now_send_status_t)){return 0;}
 static bool esp_now_is_peer_exist(const void *p){return true;}
 static int esp_now_mod_peer(const esp_now_peer_info_t *p){return 0;}
 static int esp_now_add_peer(const esp_now_peer_info_t *p){return 0;}
 static int esp_now_del_peer(const void *p){return 0;}
-static int esp_now_send(const void *m,const void *p,size_t n){sent_replies++;return 0;}
+static int esp_now_send(const void *m,const void *p,size_t n){sent_replies++;return test_send_error;}
 static void esp_read_mac(void *p,int t){memset(p,1,6);}
 static void esp_fill_random(void *p,size_t n){memset(p,2,n);}
 static void esp_restart(void){}

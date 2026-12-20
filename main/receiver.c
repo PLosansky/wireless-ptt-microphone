@@ -31,6 +31,9 @@ static int16_t ring[RING_SIZE];
 static unsigned head,tail,count;
 static uint32_t packets,lost_samples,underruns,audio_frames;
 static volatile uint32_t queue_drops;
+/* TX attempts/API errors/last error, TX success/failure, audio seen/accepted,
+ * last audio header (version | flags<<8 | samples<<16). No keys or PCM. */
+static volatile uint32_t radio_diag[8];
 static nvs_handle_t nvs;
 /* version, enabled, modifiers, six Keyboard/Keypad usages */
 static uint8_t shortcut[9]={1,1,0,PTT_KEYCODE,0,0,0,0,0};
@@ -95,12 +98,23 @@ static bool add_peer(const pairing_t *p,bool encrypt) {
  memcpy(info.peer_addr,p->mac,6); memcpy(info.lmk,p->key,16);
  return (esp_now_is_peer_exist(p->mac)?esp_now_mod_peer(&info):esp_now_add_peer(&info))==ESP_OK;
 }
+static void discard_candidate(void) {
+ if(!candidate_valid)return;
+ esp_now_del_peer(candidate.mac);candidate_valid=false;
+ /* A re-pair candidate can temporarily replace the same stored MAC/key. */
+ if(paired && !add_peer(&pair,true))error_until=ms()+2000;
+}
 static void reply(const uint8_t *mac,const fp_header_t *request,uint8_t type,const void *payload,size_t size) {
  uint8_t data[80]; fp_header_t h=*request; h.type=type;h.samples=0;
  memcpy(data,&h,sizeof(h)); if(size)memcpy(data+sizeof(h),payload,size);
  size_t len=sizeof(h)+size;
  if(type!=FP_OFFER && paired && !memcmp(mac,pair.mac,6)) {tag(pair.key,data,len,data+len);len+=16;}
- esp_now_send(mac,data,len);
+ radio_diag[0]++;
+ esp_err_t result=esp_now_send(mac,data,len);
+ if(result!=ESP_OK) {radio_diag[1]++;radio_diag[2]=(uint32_t)result;}
+}
+static void sent(const uint8_t *mac,esp_now_send_status_t status) {
+ (void)mac;radio_diag[status==ESP_NOW_SEND_SUCCESS?3:4]++;
 }
 static void received(const esp_now_recv_info_t *info,const uint8_t *data,int len) {
  if(len<(int)sizeof(fp_header_t)||len>250)return;
@@ -127,6 +141,7 @@ void receiver_init(void) {
  queue=xQueueCreate(32,sizeof(rx_item_t));assert(queue);
  if(paired)assert(add_peer(&pair,true));
  ESP_ERROR_CHECK(esp_now_register_recv_cb(received));
+ ESP_ERROR_CHECK(esp_now_register_send_cb(sent));
 }
 void receiver_pair(void) { stop();key_until=0; pair_until=ms()+30000; }
 bool receiver_paired(void) { return paired; }
@@ -147,11 +162,12 @@ static void process(rx_item_t *item) {
   * window is open; otherwise re-pairing two already paired boards deadlocks. */
  if(known && h.type==FP_CONFIRM && authenticated(item,pair.key) && item->len==sizeof(h)) {
    pair_until=0;
-   if(candidate_valid) {esp_now_del_peer(candidate.mac);candidate_valid=false;}
+   discard_candidate();
    reply(item->mac,&h,FP_PAIRED,NULL,0);return;
  }
  if(h.type==FP_HELLO && receiver_pairing() && item->len==sizeof(h)) {
-   if(known) {reply(item->mac,&h,FP_PAIRED,NULL,0);return;}
+   /* After its retry timeout the sender removes the old peer and expects a
+    * plaintext OFFER. An encrypted PAIRED reply cannot complete that retry. */
    if(candidate_valid && memcmp(item->mac,candidate.mac,6)!=0)return;
    if(!candidate_valid) {candidate.version=1;memcpy(candidate.mac,item->mac,6);
      esp_fill_random(candidate.key,16);candidate_valid=true;}
@@ -171,6 +187,9 @@ static void process(rx_item_t *item) {
    reply(item->mac,&h,FP_PAIRED,NULL,0);return;
  }
  if(!known || receiver_pairing() || !authenticated(item,pair.key))return;
+ if(h.type==FP_AUDIO) {
+   radio_diag[5]++;radio_diag[7]=h.version|((uint32_t)h.flags<<8)|((uint32_t)h.samples<<16);
+ }
  if(h.type==FP_CONFIRM && item->len==sizeof(h)) {reply(item->mac,&h,FP_PAIRED,NULL,0);return;}
  if(h.type==FP_PING && h.version==2 && item->len==sizeof(h) && h.flags==4) {
    sender_buttons=2;reply(item->mac,&h,FP_ACK,NULL,0);return;
@@ -201,6 +220,7 @@ static void process(rx_item_t *item) {
    int16_t sample;memcpy(&sample,item->data+sizeof(h)+2*i,2);push(sample);
  }
  next_sample=h.sample_index+h.samples;last_seen=ms();packets++;
+ radio_diag[6]++;
 }
 void receiver_tick(void) {
  rx_item_t item;unsigned budget=8;
@@ -212,7 +232,7 @@ void receiver_tick(void) {
  }
  if(pair_until && now>=pair_until) {
    pair_until=0;
-   if(candidate_valid) {esp_now_del_peer(candidate.mac);candidate_valid=false;}
+   discard_candidate();
  }
  if(held && now-last_seen>400) {stop();error_until=now+1000;}
  if(draining && (now>=drain_until || (count==0 && next_sample>=end_sample)))stop();
@@ -253,4 +273,7 @@ void receiver_status(uint8_t *out) {
  esp_read_mac(out+6,ESP_MAC_WIFI_STA);
  memcpy(out+12,&packets,4);memcpy(out+16,&lost_samples,4);memcpy(out+20,&underruns,4);
  memcpy(out+24,&audio_frames,4);uint32_t dropped=queue_drops;memcpy(out+28,&dropped,4);
+}
+void receiver_radio_status(uint8_t *out) {
+ for(unsigned i=0;i<8;i++) {uint32_t value=radio_diag[i];memcpy(out+4*i,&value,4);}
 }

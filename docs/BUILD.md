@@ -36,7 +36,8 @@ Nach `python tools/prepare_dependencies.py` in einer aktivierten IDF-5.4.1-Shell
 python tools/build-firmware.py all
 ```
 
-Alternativ jeweils `sender-esp32c3`, `sender-esp32s3` oder `receiver-esp32s3`
+Alternativ jeweils `sender-esp32c3`, `sender-esp32s3`, `receiver-esp32s3` oder
+`receiver-esp32s3-devkit` (N16R8-Development-Board, RGB GPIO48)
 als Argument. Getrennte sdkconfig-/Build-Verzeichnisse verhindern, dass ein
 Targetwechsel das andere überschreibt. `FP_BUILD_ROOT` kann unter Windows auf
 einen kurzen absoluten Pfad gesetzt werden, falls die Pfadlängengrenze greift.
