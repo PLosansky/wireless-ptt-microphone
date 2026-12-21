@@ -42,6 +42,13 @@ empfangene Audiopakete, akzeptierte Audiopakete und letzter Audioheader
 (`version | flags<<8 | samples<<16`). Die Zähler gelten seit dem Start.
 Es werden keine Schlüssel und keine Audiodaten ausgegeben.
 
+Die Senderkonsole gibt zusätzlich `RADIO`-Empfangszähler aus: empfangene
+Callbacks, Queue-Verluste, Größen-/Header-/Partner-/Authentifizierungsabweichungen
+und die letzten Headerfelder. `TX_TIMING` nennt langsame Sendecallbacks und die
+längste Wartezeit. Damit lassen sich ausbleibende Rücksendungen von durch die
+Anwendung verworfenen Antworten unterscheiden. Pairing-Start und -Timeout
+stellen den gespeicherten SDK-Peer wieder her, falls ihn ein Retry entfernt hat.
+
 ## Wiederholtes Pairing
 
 Bei einem HELLO im geöffneten Pairingfenster erhält auch ein bereits bekannter

@@ -11,13 +11,18 @@ Tasten nicht rekonstruieren; in diesem Fall gewinnt PTT1.
 
 ## Sender startet bei ausbleibendem Sendecallback neu
 
-`sender/main/sender.c` wartet maximal 100 ms auf die Fertigmeldung eines
-ESP-NOW-Sendevorgangs. Bei Überschreitung führt die Firmware `esp_restart()` aus
-und protokolliert `TX callback timeout; rebooting`. Dieses Verhalten wurde in
-realen Logs mehrfach beobachtet und ist **noch nicht korrigiert**. Es kann Audio
-unterbrechen oder einen Kopplungsversuch abbrechen. Die Ursache des verzögerten
-Callbacks wurde noch nicht abschließend bestimmt. Nicht mit einem normalen
-PTT-ACK oder regulärem Aufwachen aus Deep Sleep verwechseln.
+Die bisherige 100-ms-Grenze in `sender/main/sender.c` führte im Sprechtest zu
+mehreren Neustarts. Der Sender wartet jetzt bis zu **1000 ms** auf denselben
+ausstehenden Sendevorgang. Ein tatsächlich gemessener Callback nach 109 ms
+wurde damit ohne Neustart verarbeitet. Es wird weiterhin nur ein Paket zurzeit
+gesendet, sodass ein verspäteter Callback nicht dem nächsten Paket zugeordnet
+wird. Der unabhängige 400-ms-Empfänger-Failsafe zur HID-Freigabe bleibt erhalten.
+
+Falls auch nach einer Sekunde kein Callback ankommt, bleibt der kontrollierte
+Neustart mit `TX callback timeout; rebooting` als Rückfall bestehen. Die Ursache
+verzögerter/fehlender Callbacks ist damit nicht abschließend behoben; lange
+Wartezeiten können Audio unterbrechen. `TX_TIMING` zeigt Anzahl und Maximum
+von Callbacks über 100 ms an. Nicht mit PTT-ACK oder Sleep-Wakeup verwechseln.
 
 ## Audio-Pufferung und Störgeräusche
 

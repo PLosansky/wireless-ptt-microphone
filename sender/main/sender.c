@@ -48,8 +48,12 @@ static int64_t paired_at,reachable_at,error_until;
 static int64_t next_probe;
 #endif
 static uint32_t probe_seq;
+static volatile uint32_t radio_rx,radio_drop,radio_size;
+static uint32_t radio_header,radio_peer,radio_auth;
+static fp_header_t last_reply;
 static i2s_chan_handle_t mic;
 static uint32_t session,seq,audio_index,control_seq,ack_seq,tx_count,tx_fail;
+static uint32_t tx_slow,tx_max_ms;
 static int64_t pair_end,next_pair,heartbeat,stop_deadline,awake_until,test_until;
 static int64_t boot_since,warm_until,last_ack,next_tone;
 static int64_t service_until;
@@ -110,14 +114,18 @@ static void hmac(const void *buf,size_t len,uint8_t *out) {
  uint8_t digest[32];mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),peer.key,16,buf,len,digest);memcpy(out,digest,16);
 }
 static bool valid(message_t *m) {
- if(m->len<40 || memcmp(m->mac,peer.mac,6))return false;
+ if(m->len<40) {radio_size++;return false;}
+ if(memcmp(m->mac,peer.mac,6)) {radio_peer++;return false;}
  uint8_t expected[16];hmac(m->data,m->len-16,expected);unsigned diff=0;
  for(unsigned i=0;i<16;i++)diff|=expected[i]^m->data[m->len-16+i];
+ if(diff)radio_auth++;
  return diff==0;
 }
 static void on_rx(const esp_now_recv_info_t *info,const uint8_t *data,int len) {
- if(len<24||len>250)return;
- message_t m={.len=len};memcpy(m.mac,info->src_addr,6);memcpy(m.data,data,len);xQueueSend(rx,&m,0);
+ radio_rx++;
+ if(len<24||len>250) {radio_size++;return;}
+ message_t m={.len=len};memcpy(m.mac,info->src_addr,6);memcpy(m.data,data,len);
+ if(xQueueSend(rx,&m,0)!=pdTRUE)radio_drop++;
 }
 static void on_sent(const uint8_t *mac,esp_now_send_status_t result) {
  (void)mac;tx_ok=result==ESP_NOW_SEND_SUCCESS;xSemaphoreGive(sent);
@@ -140,12 +148,18 @@ static bool send_packet(uint8_t type,bool held,const void *payload,uint16_t samp
  if(samples)memcpy(data+24,payload,samples*2);
  if(auth) {hmac(data,len,data+len);len+=16;}
  xSemaphoreTake(sent,0);
+ int64_t send_started=now_ms();
  esp_err_t e=esp_now_send(auth?peer.mac:broadcast,data,len);
  if(e!=ESP_OK) {tx_fail++;return false;}
  /* One outstanding send; never let a late callback be attributed to a new packet. */
- if(xSemaphoreTake(sent,pdMS_TO_TICKS(100))!=pdTRUE) {
+ /* ESP-NOW does not promise a 100-ms callback deadline. Keep the same send
+  * outstanding while waiting longer; the receiver's 400-ms failsafe is separate. */
+ if(xSemaphoreTake(sent,pdMS_TO_TICKS(1000))!=pdTRUE) {
    printf("TX callback timeout; rebooting\n");fflush(stdout);esp_restart();
  }
+ uint32_t elapsed=(uint32_t)(now_ms()-send_started);
+ if(elapsed>tx_max_ms)tx_max_ms=elapsed;
+ if(elapsed>100) {tx_slow++;printf("TX callback delayed %lu ms\n",(unsigned long)elapsed);}
  tx_count++;if(!tx_ok)tx_fail++;return tx_ok;
 }
 static void stop_mic(void) {
@@ -153,6 +167,7 @@ static void stop_mic(void) {
 }
 static void begin_pair(void) {
  if(active||stopping)return;
+ if(paired)add_peer(peer.mac,true);
  pairing=true;offered=paired;pair_end=now_ms()+30000;next_pair=0;
  pair_retry_at=paired?now_ms()+1200:0;
  session=esp_random();seq=0;audio_index=0;printf("PAIRING 30s\n");
@@ -161,7 +176,8 @@ static void receive(void) {
  message_t m;
  while(xQueueReceive(rx,&m,0)==pdTRUE) {
    fp_header_t h;memcpy(&h,m.data,24);
-   if(h.magic!=FP_MAGIC||(h.version!=1&&h.version!=2)||h.session!=session)continue;
+   last_reply=h;
+   if(h.magic!=FP_MAGIC||(h.version!=1&&h.version!=2)||h.session!=session) {radio_header++;continue;}
    if(pairing && h.type==FP_OFFER && m.len==47 && m.data[46]==CHANNEL &&
       memcmp(m.mac,m.data+40,6)==0) {
      if(offered)continue;
@@ -273,6 +289,12 @@ static void console(void) {
      else if(!strcmp(line,"status"))printf("STATUS paired=%u pairing=%u active=%u stop=%u ack=%lu tx=%lu fail=%lu ptt=%d boot=%d\n",
        paired,pairing,active,stopping,(unsigned long)ack_seq,(unsigned long)tx_count,(unsigned long)tx_fail,!gpio_get_level(PTT_PIN),!gpio_get_level(BOOT_PIN));
      printf("BUTTONS raw=%u stable=%u winner=%u stream=%u\n",read_buttons(),buttons.stable,buttons.winner,stream_button);
+     printf("RADIO rx=%lu drop=%lu size=%lu header=%lu peer=%lu auth=%lu last_type=%u last_flags=%u last_session=%lu last_seq=%lu session=%lu control=%lu\n",
+       (unsigned long)radio_rx,(unsigned long)radio_drop,(unsigned long)radio_size,
+       (unsigned long)radio_header,(unsigned long)radio_peer,(unsigned long)radio_auth,
+       last_reply.type,last_reply.flags,(unsigned long)last_reply.session,(unsigned long)last_reply.sequence,
+       (unsigned long)session,(unsigned long)control_seq);
+     printf("TX_TIMING slow=%lu max_ms=%lu\n",(unsigned long)tx_slow,(unsigned long)tx_max_ms);
      fflush(stdout);
    } else if(pos<sizeof(line)-1)line[pos++]=ch;
  }
@@ -336,7 +358,10 @@ void app_main(void) {
      if(pair_retry_at && now>=pair_retry_at) {
        esp_now_del_peer(peer.mac);offered=false;pair_retry_at=0;next_pair=0;
      }
-     if(now>=pair_end) {pairing=false;error_until=now+1500;awake_until=now+1500;printf("PAIR timeout\n");}
+     if(now>=pair_end) {
+       pairing=false;if(paired)add_peer(peer.mac,true);
+       error_until=now+1500;awake_until=now+1500;printf("PAIR timeout\n");
+     }
      else if(now>=next_pair) {next_pair=now+300;send_packet(offered?FP_CONFIRM:FP_HELLO,false,NULL,0,offered,++seq);}
    } else {
      bool wanted=buttons.stable||now<test_until;
