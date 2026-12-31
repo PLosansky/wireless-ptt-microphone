@@ -1,5 +1,15 @@
 name: Firmware and configurator
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Stable release tag (e.g. v1.0.0); empty = build only'
+        required: false
+        default: ''
+permissions:
+  contents: read
 jobs:
   firmware:
     runs-on: ubuntu-latest
@@ -41,3 +51,41 @@ jobs:
         with:
           name: FunkPTT-Konfiguration
           path: FunkPTT-Konfiguration.exe
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_version != ''
+    needs: [firmware, tests, configurator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package release and web installer
+        env:
+          VERSION: ${{ inputs.release_version }}
+        run: python tools/package-release.py
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.release_version }}
+        run: |
+          gh release create "$VERSION" release/* --target "$GITHUB_SHA" --title "Wireless PTT Microphone $VERSION" --notes "Stable project baseline: four hardware profiles, single/dual PTT, Windows configurator. Known limitations and outstanding hardware tests are documented in the repository. Factory images are for new devices only; use component updates to preserve pairing."
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  pages:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy stable installer
+        id: deployment
+        uses: actions/deploy-pages@v4
