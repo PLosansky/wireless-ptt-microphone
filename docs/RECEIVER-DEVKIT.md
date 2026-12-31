@@ -1,4 +1,6 @@
-# Empfänger auf großem ESP32-S3-N16R8-Development-Board
+# Empfänger: ESP32-S3 Mini / DevKit N16R8 (GPIO48)
+
+Der Projektinhaber hat `receiver-esp32s3-devkit` erfolgreich auf dem S3 Mini mit RGB-LED an GPIO48 ausprobiert. Beide Boards verwenden dasselbe Firmwareprofil; die folgenden Angaben zu zwei USB-Buchsen und 16 MB Flash beziehen sich auf das große DevKit.
 
 Für die vom Projektinhaber gezeigte Boardausführung gilt laut ihrer Belegung:
 RGB/WS2812 auf GPIO48, BOOT auf GPIO0, integrierte Leiterplattenantenne am
