@@ -1,12 +1,12 @@
 # Wireless PTT Microphone
 
-ESP-NOW wireless push-to-talk microphone with an ESP32-C3 transmitter,
+ESP-NOW wireless push-to-talk microphone with an ESP32-C3 or ESP32-S3 transmitter,
 an ESP32-S3 USB audio/HID receiver and a standalone Windows configurator.
 Previously developed as **FunkPTT**; device names and existing firmware/tool
 filenames retain that name for compatibility. Documentation below is in German.
 
-**Erweiterung:** Ein generischer ESP32-S3 kann jetzt als Sender mit zwei
-PTT-Tasten verwendet werden. Die zuerst gedrückte Taste bestimmt das HID-Kürzel,
+**Standard-Firmware:** Ein ESP32-S3 Mini kann als Sender mit einer oder zwei
+PTT-Tasten verwendet werden. Bei Single-PTT bleibt GPIO5 unbeschaltet. Die zuerst gedrückte Taste bestimmt das HID-Kürzel,
 bis beide losgelassen sind; Audio läuft, solange mindestens eine gehalten wird.
 ESP32-C3 bleibt unterstützt. [Hardware, LEDs und Kompatibilität](docs/DUAL-PTT.md),
 [Build/Flash](docs/BUILD.md) und [Tests](docs/TESTING.md).
@@ -46,6 +46,17 @@ flowchart LR
   zusätzlichem HMAC. **Der Schlüssel wird beim Koppeln noch unverschlüsselt
   übertragen.** Details: [Sicherheit](SECURITY.md).
 
+## Unterstützte Firmwareprofile
+
+| Hardware | Funktion | Build-Target |
+|---|---|---|
+| DFRobot Beetle ESP32-C3 V2 | Sender, 1 Taste | `sender-esp32c3` |
+| ESP32-S3 Mini | Sender, 1 oder 2 Tasten | `sender-esp32s3` |
+| ESP32-S3 Zero | Empfänger, RGB GPIO21 | `receiver-esp32s3` |
+| ESP32-S3 DevKit N16R8 | Empfänger, RGB GPIO48 | `receiver-esp32s3-devkit` |
+
+Der S3 Mini als Sender wird vom Projektinhaber praktisch genutzt. Weitere Hardwaretests und bekannte Einschränkungen bleiben dokumentiert. Siehe [Validierung](docs/VALIDATION-2026-12-20.md).
+
 ## Hardware des bisherigen Aufbaus
 
 | Funktion | Verwendeter Baustein |
@@ -67,13 +78,13 @@ Boardvarianten können andere Pinbelegungen und Versorgungseigenschaften haben.
    [Buildanleitung](docs/BUILD.md). Es werden keine privaten Flash-Abbilder verteilt.
 3. S3 am PC normal starten. Seine BOOT-Taste etwa drei Sekunden halten:
    die RGB-LED blinkt blau.
-4. Beetle mit RESET **ohne BOOT** aufwecken. Danach seine BOOT-Taste etwa drei
+4. Sender (C3 oder S3) mit RESET **ohne BOOT** aufwecken. Danach seine BOOT-Taste etwa drei
    Sekunden halten. Beide Kopplungsfenster müssen gleichzeitig offen sein.
    Bei mehreren Paaren die anderen Geräte für diesen Vorgang ausschalten.
-5. In der Diktatsoftware das Mikrofon **FunkPTT Audio** wählen. Standardtaste ist F9.
+5. In der Diktatsoftware das Mikrofon **FunkPTT Audio** wählen. Standardtasten sind F9 (PTT 1) und F14 (PTT 2).
 6. PTT halten, den Mikrofonstart abwarten, sprechen und anschließend loslassen.
 
-Die BOOT-Taste des Beetle kann ihn nicht aus Deep Sleep wecken. BOOT während
+Die BOOT-Taste des Senders kann ihn nicht aus Deep Sleep wecken. BOOT während
 RESET startet den Download-Modus, nicht den Kopplungsmodus.
 
 ## Windows-Konfiguration
