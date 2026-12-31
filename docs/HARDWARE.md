@@ -37,15 +37,18 @@ für beliebige gleichnamige Nachbauten. Hersteller, Revision und Beschriftung pr
 Der bisher erprobte C3-Aufbau ist nachfolgend separat dokumentiert; das neue
 S3-Profil benötigt die in [TESTING.md](TESTING.md) beschriebenen Hardwaretests.
 
-## Nachgereichte Bestellreferenzen (13.12.2026)
+## Nachgereichte Bestellreferenzen (31.12.2026)
 
 Der Projektinhaber hat folgende Links zur letzten Hardwarebestellung genannt:
 
 | Amazon-ASIN | Bestellreferenz | Verifikationsstand |
 |---|---|---|
+| B0FKH3RLXV | https://www.amazon.de/dp/B0FKH3RLXV | Dieses Board kann sowohl als Sender als auch Empfänger verwendet werden, daher die Empfehlung. Als Set zu kaufen. Einziger Nachteil: Die Batterie-LED blinkt beim Empfänger dauerhaft ohne angeschlossene Batterie.  |
 | B0CHJTWNTX | https://www.amazon.de/dp/B0CHJTWNTX | Für den Test verwendeter Empfänger.  |
 | B0BJKK1JHQ | https://www.amazon.de/dp/B0BJKK1JHQ | Akku, der exakt ins Gehäuse passt, darf auf keinen Fall grösser sein, ist schon sehr eng, Empfehlung für einen kleineren.  |
 | B0BK36L7PH | https://www.amazon.de/dp/B0BK36L7PH | Verwendeter Taster auf jeden Fall Version ohne Dauer an benutzen.  |
+| B0FXX3DNP5 | https://www.amazon.de/dp/B0FXX3DNP5 | Knopf für die Dual-Knopf-Variante im Vierer-Set. | 
+| B0GLXLX2HS | https://www.amazon.de/dp/B0GLXLX2HS | Verwendetes Mikrofon. Beispielink: Gibt viele Faridschiene-Varianten, scheinen alle gleich zu sein.  |
 
 Diese Links sind Bestellreferenzen, keine geprüfte Kompatibilitätsliste. Die
 Produktseiten konnten bei der Vorbereitung nicht direkt abgerufen werden.
