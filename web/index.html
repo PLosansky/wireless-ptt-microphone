@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FunkPTT Web Installer</title>
+<style>body{font:16px system-ui,sans-serif;max-width:680px;margin:3rem auto;padding:0 1rem;line-height:1.55;color:#17233a;background:#f5f7fb}main{background:white;padding:2rem;border-radius:16px;border:1px solid #d5dce7}label,select{display:block;width:100%;margin:.5rem 0 1rem}select{font:inherit;padding:.6rem}a{color:#1755a5}button{font:inherit;padding:.6rem 1rem}#warning{color:#a0390e}small{color:#526079}</style></head>
+<body><main><h1>Wireless PTT Microphone</h1><p>Firmware direkt über USB installieren oder aktualisieren.</p><p id="version" role="status">Firmwareversion wird geladen …</p>
+<label for="target">Hardwareprofil</label><select id="target">
+<option value="sender-esp32s3">Sender – ESP32-S3 Mini (1 oder 2 Tasten)</option>
+<option value="sender-esp32c3">Sender – DFRobot Beetle ESP32-C3 V2</option>
+<option value="receiver-esp32s3">Empfänger – ESP32-S3 Zero (RGB GPIO21)</option>
+<option value="receiver-esp32s3-devkit">Empfänger – ESP32-S3 DevKit N16R8 (RGB GPIO48)</option></select>
+<label for="mode">Installationsart</label><select id="mode"><option value="update">Komponenten flashen (Einstellungen erhalten)</option><option value="factory">Factory-Image (nur leeres Board)</option></select>
+<p id="warning" role="status"></p><label id="confirmRow" hidden style="display:none"><input type="checkbox" id="confirm"> Ich bestätige, dass keine vorhandenen Einstellungen erhalten werden müssen.</label>
+<div id="installer"></div><p id="status" role="status"></p>
+<p>Chrome oder Edge am Desktop verwenden. Falls das Gerät nicht erscheint: BOOT halten, RESET kurz drücken, BOOT loslassen. Beim DevKit für USB-Audio/HID anschließend die native USB-Buchse verwenden.</p>
+<p><a href="https://github.com/PLosansky/wireless-ptt-microphone/blob/main/docs/HARDWARE.md">Hardwareanleitung</a> · <a href="https://github.com/PLosansky/wireless-ptt-microphone/releases">Downloads und Windows-Konfigurator</a> · <a href="https://github.com/PLosansky/wireless-ptt-microphone/blob/main/docs/KNOWN-ISSUES.md">Bekannte Einschränkungen</a></p>
+<small>Stable-Kanal. Development wird erst angezeigt, wenn freigegebene Entwicklungsimages verfügbar sind. Firmwareinstallation erfolgt lokal über USB.</small></main>
+<script type="module">
+const $=id=>document.getElementById(id);
+let available=false, ready=false;
+async function render(){
+ const factory=$("mode").value==="factory";
+ $("confirmRow").style.display=factory?"block":"none";
+ $("warning").textContent=factory?"Achtung: Factory-Image überschreibt NVS und löscht Kopplung sowie Tasteneinstellungen.":"Komponentenupdate: kein vollständiges Löschen auswählen; bei gleicher Partitionierung bleiben NVS-Daten erhalten. Empfänger vor Dual-PTT-Sender aktualisieren.";
+ $("installer").replaceChildren();
+ if(!available||!ready||!navigator.serial||(factory&&!$("confirm").checked))return;
+ const el=document.createElement("esp-web-install-button");
+ el.setAttribute("manifest","stable/"+$("target").value+"/"+$("mode").value+".json");
+ el.setAttribute("erase-first","false");
+ $("installer").append(el);
+}
+for(const id of ["target","mode","confirm"])$(id).addEventListener("change",()=>{if(id!=="confirm")$("confirm").checked=false;render();});
+try{
+ const res=await fetch("version.json",{cache:"no-store"});
+ if(!res.ok)throw Error("Keine Firmware veröffentlicht");
+ const data=await res.json();available=typeof data.stable==="string";
+ $("version").textContent="Stable: "+data.stable;
+ if(!navigator.serial) $("status").textContent="Web Serial nicht verfügbar. Bitte Chrome oder Edge über HTTPS öffnen.";
+ else {await import("https://unpkg.com/esp-web-tools@10.1.1/dist/web/install-button.js?module");ready=true;}
+}catch(e){$("status").textContent="Installer nicht verfügbar: "+e.message;}
+render();
+</script></body></html>
