@@ -53,9 +53,9 @@ flowchart LR
 | DFRobot Beetle ESP32-C3 V2 | Sender, 1 Taste | `sender-esp32c3` |
 | ESP32-S3 Mini | Sender, 1 oder 2 Tasten | `sender-esp32s3` |
 | ESP32-S3 Zero | Empfänger, RGB GPIO21 | `receiver-esp32s3` |
-| ESP32-S3 DevKit N16R8 | Empfänger, RGB GPIO48 | `receiver-esp32s3-devkit` |
+| ESP32-S3 Mini / DevKit N16R8 | Empfänger, RGB GPIO48 | `receiver-esp32s3-devkit` |
 
-Der S3 Mini als Sender wird vom Projektinhaber praktisch genutzt. Weitere Hardwaretests und bekannte Einschränkungen bleiben dokumentiert. Siehe [Validierung](docs/VALIDATION-2026-12-20.md).
+Der S3 Mini wird vom Projektinhaber als Sender praktisch genutzt; auch der Empfängerbetrieb mit `receiver-esp32s3-devkit` (RGB GPIO48) wurde erfolgreich ausprobiert. Weitere Hardwaretests und bekannte Einschränkungen bleiben dokumentiert. Siehe [Validierung](docs/VALIDATION-2026-12-20.md).
 
 ## Hardware des bisherigen Aufbaus
 
