@@ -72,7 +72,7 @@ nicht geprüft.
 
 | Anzahl | Bauteil | Bekannter Stand / noch zu ergänzen |
 |---|---|---|
-| 1 | ESP32-S3-Zero oder DevKit N16R8 | ESP32-S3FH4R2, 4 MB Flash; genaue Händler-/Revisionsangabe offen |
+| 1 | ESP32-S3 Zero, S3 Mini oder DevKit N16R8 | Zero: RGB GPIO21; Mini/DevKit: RGB GPIO48 |
 | 1 | ESP32-S3 Mini oder DFRobot Beetle ESP32-C3 V2 | Genaue Bestellnummer/Revision vom Projektinhaber zu bestätigen |
 | 1 | INMP441-I²S-Mikrofonmodul | Sechspoliges DollaTek-Modul im bisherigen Aufbau |
 | 1–2 | Momenttaster, Schließer | Typ, Bauform und Befestigung offen |
@@ -117,8 +117,8 @@ für andere Boards oder Akkulaufzeiten.
 
 ## Empfänger: ESP32-S3-Zero
 
-Das große N16R8-Development-Board hat ein separates
-[Empfängerprofil mit RGB auf GPIO48](RECEIVER-DEVKIT.md).
+Der ESP32-S3 Mini und das große N16R8-Development-Board verwenden gemeinsam das
+[Empfängerprofil mit RGB auf GPIO48](RECEIVER-DEVKIT.md). Der Mini wurde damit vom Projektinhaber erfolgreich ausprobiert. Der Zero bleibt beim eigenen GPIO21-Profil.
 
 - Native USB-Verbindung zum PC; USB-Datenleitungen nicht anderweitig verwenden.
 - BOOT: GPIO0. RGB-LED/WS2812: GPIO21 im bisherigen Aufbau.
