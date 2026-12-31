@@ -74,8 +74,8 @@ public sealed class NativeHid : IDisposable {
         if(data[0]!=id)throw new Exception("Ungültiger USB-Bericht.");
         return data;
     }
-    public Shortcut ReadConfig() {
-        var data=Read(4);
+    public Shortcut ReadConfig(int button=1) {
+        var data=Read((byte)(button==2?5:4));
         if(data[1]!=1)throw new Exception("Diese Firmware unterstützt die Konfiguration nicht.");
         var c=new Shortcut {enabled=data[2]!=0,modifier=data[3],keys=data.Skip(4).Take(6).Where(x=>x!=0).Select(x=>(int)x).ToArray(),result=data[10]};
         if(data[2]>1)throw new Exception("Ungültiger Gerätestatus.");
@@ -83,22 +83,31 @@ public sealed class NativeHid : IDisposable {
     }
     public DeviceStatus Status() {
         var c=ReadConfig();var p=Read(2);
-        return new DeviceStatus {config=c,paired=p[2]!=0,pairing=p[3]!=0,ptt=p[4]!=0};
+        Shortcut second=null;int buttons=0;
+        try {var extended=Read(5);second=DecodeExtended(extended);buttons=extended[11];}
+        catch(Exception) { /* Legacy firmware has no feature report 5. */ }
+        return new DeviceStatus {config=c,config2=second,dualConfig=second!=null,senderButtons=buttons,paired=p[2]!=0,pairing=p[3]!=0,ptt=p[4]!=0};
     }
-    public Shortcut Save(Shortcut c) {
-        var data=Packet(c);
+    public Shortcut Save(Shortcut c,int button=1) {
+        var data=Packet(c,button);
         if(!HidD_SetFeature(handle,data,data.Length))throw new Exception("USB-Schreiben fehlgeschlagen.",new Win32Exception());
-        var actual=ReadConfig();
+        var actual=ReadConfig(button);
         string[] errors={"","Ungültige Konfiguration.","PTT ist aktiv. Bitte zuerst loslassen.","Speichern im Flash fehlgeschlagen."};
         if(actual.result!=0)throw new Exception(actual.result<errors.Length?errors[actual.result]:"Unbekannter Gerätefehler.");
-        if(!Packet(actual).SequenceEqual(data))throw new Exception("Rücklesen stimmt nicht mit der Auswahl überein.");
+        if(!Packet(actual,button).SequenceEqual(data))throw new Exception("Rücklesen stimmt nicht mit der Auswahl überein.");
         return actual;
     }
-    public static byte[] Packet(Shortcut c) {
+    static Shortcut DecodeExtended(byte[] data) {
+        if(data.Length!=33 || data[0]!=5 || data[1]!=1 || data[2]>1 || data[11]>2)throw new Exception("Ungültiger PTT-2-Bericht.");
+        var c=new Shortcut {enabled=data[2]!=0,modifier=data[3],keys=data.Skip(4).Take(6).Where(x=>x!=0).Select(x=>(int)x).ToArray(),result=data[10]};
+        Packet(c,2);c.label=Describe(c);return c;
+    }
+    public static byte[] Packet(Shortcut c,int button=1) {
+        if(button!=1 && button!=2)throw new Exception("Ungültige PTT-Taste.");
         if(c==null || c.keys==null || c.modifier<0 || c.modifier>255 || c.keys.Length>6 ||
            c.keys.Any(k=>k<4 || k>164) || c.keys.Distinct().Count()!=c.keys.Length ||
            c.enabled!=(c.modifier!=0 || c.keys.Length!=0))throw new Exception("Ungültige Kombination: maximal sechs normale Tasten plus Modifikatoren.");
-        var data=new byte[33];data[0]=4;data[1]=1;data[2]=(byte)(c.enabled?1:0);data[3]=(byte)c.modifier;
+        var data=new byte[33];data[0]=(byte)(button==2?5:4);data[1]=1;data[2]=(byte)(c.enabled?1:0);data[3]=(byte)c.modifier;
         for(int i=0;i<c.keys.Length;i++)data[4+i]=(byte)c.keys[i];return data;
     }
     static readonly int[] LetterScans={0x1e,0x30,0x2e,0x20,0x12,0x21,0x22,0x23,0x17,0x24,0x25,0x26,0x32,0x31,0x18,0x19,0x10,0x13,0x1f,0x14,0x16,0x2f,0x11,0x2d,0x15,0x2c};

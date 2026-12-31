@@ -18,6 +18,9 @@ public class Shortcut {
 }
 public class DeviceStatus {
     public Shortcut config { get; set; }
+    public Shortcut config2 { get; set; }
+    public bool dualConfig { get; set; }
+    public int senderButtons { get; set; }
     public bool paired { get; set; }
     public bool pairing { get; set; }
     public bool ptt { get; set; }
@@ -34,7 +37,7 @@ public class Configurator : Form, IMessageFilter {
     readonly HashSet<int> pressed=new HashSet<int>(), chord=new HashSet<int>();
     Label status,current,chosen;
     Button capture;
-    ComboBox preset;
+    ComboBox preset,pttButton;
     Shortcut selection;
     bool capturing;
     string PresetPath { get {return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FunkPTT","user-presets.json");} }
@@ -46,8 +49,11 @@ public class Configurator : Form, IMessageFilter {
         status=AddLabel("Empfänger wird gesucht …",22,55,590,46);
         current=AddLabel("Auf dem Gerät: —",22,105,590,28);
         AddButton("Status auslesen",22,140,180,ReadStatus);
+        pttButton=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};pttButton.SetBounds(220,142,190,30);Controls.Add(pttButton);
+        pttButton.Items.AddRange(new object[]{"PTT 1","PTT 2"});pttButton.SelectedIndex=0;
+        pttButton.SelectedIndexChanged+=(s,e)=>Safe(()=>{if(capturing)EndCapture();ReadStatus();});
         preset=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};preset.SetBounds(22,193,280,30);Controls.Add(preset);
-        AddPreset("F9",0,66);AddPreset("F13",0,104);AddPreset("Leertaste",0,44);AddPreset("Strg + Q",1,20);
+        AddPreset("F9",0,66);AddPreset("F13",0,104);AddPreset("F14",0,105);AddPreset("Leertaste",0,44);AddPreset("Strg + Q",1,20);
         string warning=null;
         try {
             Directory.CreateDirectory(Path.GetDirectoryName(PresetPath));
@@ -102,15 +108,20 @@ public class Configurator : Form, IMessageFilter {
         if(command=="capture")return (T)(object)NativeHid.Capture((int[])data);
         using(var device=new NativeHid()) {
             if(command=="status")return (T)(object)device.Status();
-            if(command=="save")return (T)(object)device.Save((Shortcut)data);
+            if(command=="save")return (T)(object)device.Save((Shortcut)data,pttButton.SelectedIndex+1);
             throw new Exception("Unbekannter Befehl.");
         }
     }
     void ReadStatus() {
-        var r=Backend<DeviceStatus>("status");selection=r.config;
+        var r=Backend<DeviceStatus>("status");
+        if(!r.dualConfig && pttButton.SelectedIndex==1)pttButton.SelectedIndex=0;
+        pttButton.Enabled=r.dualConfig;
+        selection=pttButton.SelectedIndex==1?r.config2:r.config;
         current.Text="Auf dem Gerät: "+selection.label;ShowSelection(selection.label);
         status.Text="Verbunden · "+(r.pairing?"Kopplungsmodus":r.paired?"gekoppelt":"nicht gekoppelt")+
-            " · PTT "+(r.ptt?"gedrückt":"losgelassen");
+            " · PTT "+(r.ptt?"gedrückt":"losgelassen")+
+            (r.dualConfig?(r.senderButtons==0?" · Senderfähigkeiten noch unbekannt":
+                r.senderButtons==2?" · Dual-PTT-Sender":" · Ein-Tasten-Sender"):" · ältere Empfängerfirmware");
     }
     void SavePreset() {
         if(selection==null)throw new Exception("Bitte zuerst eine Kombination auswählen.");
@@ -123,7 +134,7 @@ public class Configurator : Form, IMessageFilter {
             string text=name.Text.Trim();
             if(presets.Any(p=>String.Equals(p.name,text,StringComparison.OrdinalIgnoreCase)))throw new Exception("Dieser Presetname existiert bereits.");
             var item=new Shortcut {name=text,enabled=selection.enabled,modifier=selection.modifier,keys=selection.keys.ToArray()};
-            var saved=presets.Skip(4).Concat(new[]{item}).ToArray();
+            var saved=presets.Skip(5).Concat(new[]{item}).ToArray();
             File.WriteAllText(PresetPath+".tmp",json.Serialize(saved),Encoding.UTF8);
             if(File.Exists(PresetPath))File.Replace(PresetPath+".tmp",PresetPath,null);
             else File.Move(PresetPath+".tmp",PresetPath);

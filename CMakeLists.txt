@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
+set(FP_RECEIVER_LED_GPIO "21" CACHE STRING "Receiver WS2812 GPIO")
 set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/components/tinyusb/hw/bsp/espressif/components/led_strip")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(funk_ptt_receiver)
