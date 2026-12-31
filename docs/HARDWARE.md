@@ -1,6 +1,6 @@
 # Hardware und Verdrahtung
 
-## Neuer Sender: generischer ESP32-S3 / Super Mini
+## Standardsender: ESP32-S3 Mini / Super Mini (Single oder Dual PTT)
 
 Gemeinsame Firmware für ESP32-S3-Boards mit mindestens 4 MB Flash; PSRAM wird
 nicht benötigt. Bestellreferenz des neuen Boards: Amazon B0FKH3RLXV.
@@ -21,7 +21,7 @@ das neue Firmwareprofil, zentral in `sender/main/hardware.h` anpassbar.
 | BOOT / Pairing | GPIO0, integrierter BOOT-Taster |
 | RGB | WS2812-kompatibel auf GPIO48, optional |
 
-GPIO4/5 unterstützen unabhängig EXT1-Low-Wakeup. GPIO7/8/9 sind beim S3
+Für Single-PTT nur PTT 1 anschließen; GPIO5 bleibt unbeschaltet und wird intern hochgezogen. GPIO4/5 unterstützen unabhängig EXT1-Low-Wakeup. GPIO7/8/9 sind beim S3
 keine Boot-Strapping-Pins. Die Belegung lässt USB GPIO19/20 frei. Bei anderen
 Boards prüfen, ob diese Pins tatsächlich herausgeführt oder anderweitig belegt
 sind. Es wird kein MCLK benötigt. LED-Typ und GPIO48 am konkreten Board prüfen;
@@ -50,8 +50,7 @@ Der Projektinhaber hat folgende Links zur letzten Hardwarebestellung genannt:
 Diese Links sind Bestellreferenzen, keine geprüfte Kompatibilitätsliste. Die
 Produktseiten konnten bei der Vorbereitung nicht direkt abgerufen werden.
 Produktnamen, gewählte Varianten und Boardrevisionen müssen deshalb noch ergänzt
-werden. Der bisherige DFRobot Beetle soll ersetzt werden; ein Ersatzboard ist
-noch nicht in Firmware, Pinbelegung oder Akku-/Ladeschaltung freigegeben.
+werden. Der ESP32-S3 Mini ist das neue Senderprofil; der Beetle bleibt unterstützt. Die genaue Akku-/Ladeschaltung ist je Boardrevision zu prüfen.
 
 Die Gehäusedatei `FunkPTTv2.sc` liegt zur Prüfung vor: ein SolidCraft-Projekt
 (`solidcraft-container/1`) mit editierbarer Modellhistorie und eingebetteten
@@ -73,10 +72,10 @@ nicht geprüft.
 
 | Anzahl | Bauteil | Bekannter Stand / noch zu ergänzen |
 |---|---|---|
-| 1 | ESP32-S3-Zero-kompatibles Board | ESP32-S3FH4R2, 4 MB Flash; genaue Händler-/Revisionsangabe offen |
-| 1 | DFRobot Beetle ESP32-C3 V2 | Genaue Bestellnummer/Revision vom Projektinhaber zu bestätigen |
+| 1 | ESP32-S3-Zero oder DevKit N16R8 | ESP32-S3FH4R2, 4 MB Flash; genaue Händler-/Revisionsangabe offen |
+| 1 | ESP32-S3 Mini oder DFRobot Beetle ESP32-C3 V2 | Genaue Bestellnummer/Revision vom Projektinhaber zu bestätigen |
 | 1 | INMP441-I²S-Mikrofonmodul | Sechspoliges DollaTek-Modul im bisherigen Aufbau |
-| 1 | Momenttaster, Schließer | Typ, Bauform und Befestigung offen |
+| 1–2 | Momenttaster, Schließer | Typ, Bauform und Befestigung offen |
 | 1 | Akku passend zum Beetle | Modell, Kapazität, Schutz und Anschluss noch anzugeben |
 | nach Bedarf | Leitungen, Isolierung, Gehäuse | Abmessungen, Material und ggf. CAD-Dateien offen |
 | 1 | USB-Datenkabel für den Empfänger | Zusätzlich eines zum Flashen des Senders |
