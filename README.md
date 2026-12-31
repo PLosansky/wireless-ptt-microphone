@@ -73,9 +73,11 @@ Boardvarianten können andere Pinbelegungen und Versorgungseigenschaften haben.
 
 ## Schnellstart
 
-1. Hardware gemäß [Pinbelegung](docs/HARDWARE.md) aufbauen.
-2. Beide Firmwareprojekte mit ESP-IDF 5.4.1 bauen und flashen:
-   [Buildanleitung](docs/BUILD.md). Es werden keine privaten Flash-Abbilder verteilt.
+1. Passenden Sender und Empfänger anhand der [Hardwareliste, Stückliste und Pinbelegung](docs/HARDWARE.md) auswählen und aufbauen.
+2. Den **[Webflasher (Firmware direkt im Browser installieren)](https://plosansky.github.io/wireless-ptt-microphone/)** in Chrome oder Edge öffnen.
+   - Sender und Empfänger nacheinander per USB anschließen und jeweils das passende Hardwareprofil auswählen.
+   - Für neue, leere Boards das Factory-Image wählen. Bei vorhandenen Geräten das Komponentenupdate verwenden, damit Kopplung und Einstellungen erhalten bleiben.
+   - Alternativ stehen die fertigen Firmwaredateien unter [GitHub Releases](https://github.com/PLosansky/wireless-ptt-microphone/releases) bereit. Wer selbst kompilieren möchte, findet die Anleitung unter [Build und Flash mit ESP-IDF 5.4.1](docs/BUILD.md).
 3. S3 am PC normal starten. Seine BOOT-Taste etwa drei Sekunden halten:
    die RGB-LED blinkt blau.
 4. Sender (C3 oder S3) mit RESET **ohne BOOT** aufwecken. Danach seine BOOT-Taste etwa drei
@@ -83,6 +85,7 @@ Boardvarianten können andere Pinbelegungen und Versorgungseigenschaften haben.
    Bei mehreren Paaren die anderen Geräte für diesen Vorgang ausschalten.
 5. In der Diktatsoftware das Mikrofon **FunkPTT Audio** wählen. Standardtasten sind F9 (PTT 1) und F14 (PTT 2).
 6. PTT halten, den Mikrofonstart abwarten, sprechen und anschließend loslassen.
+7. Optional: Den [Windows-Konfigurator aus den Releases](https://github.com/PLosansky/wireless-ptt-microphone/releases) herunterladen, um die PTT-Tastenkombinationen anzupassen.
 
 Die BOOT-Taste des Senders kann ihn nicht aus Deep Sleep wecken. BOOT während
 RESET startet den Download-Modus, nicht den Kopplungsmodus.
